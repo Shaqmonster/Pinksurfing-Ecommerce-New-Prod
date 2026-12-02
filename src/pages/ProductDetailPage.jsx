@@ -1,5 +1,5 @@
 import React, { useContext } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { useCookies } from "react-cookie";
 import Header from "../components/Header";
@@ -17,7 +17,8 @@ import BusinessListingDetail from "../components/ProductPageComponents/BusinessL
 import { EmptyState } from "../components/ui";
 import ErrorState from "../components/ui/ErrorState";
 import { Helmet } from "react-helmet";
-import ImageZoom from "../components/ProductPageComponents/ZoomImage";
+import ProductGallery from "../components/ProductPageComponents/pdp/ProductGallery";
+import MobileBuyBar from "../components/ProductPageComponents/pdp/MobileBuyBar";
 import parse from "html-react-parser";
 import { data } from "autoprefixer";
 import Stars from '../components/Stars'
@@ -48,7 +49,7 @@ import {
   FaBriefcase,
   FaBalanceScale,
 } from "react-icons/fa";
-import { IoInformationCircleOutline } from "react-icons/io5";
+import { IoInformationCircleOutline, IoCheckmarkCircle, IoLockClosedOutline, IoLinkOutline, IoShareSocialOutline, IoChevronForward } from "react-icons/io5";
 import VisitScheduleModal from "../components/ProductPageComponents/VisitScheduleModal";
 import {
   getVisitForProduct,
@@ -96,6 +97,19 @@ function cartContainsProduct(cartItems, productUuid) {
   return cartItems.some((item) => String(item.product?.id) === id);
 }
 
+// Standard product page buttons: sentence case, 15px, one clear primary.
+const pdpBtn =
+  "inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-ps-btn px-6 text-[0.9375rem] font-semibold leading-none transition-[background-color,border-color,color,box-shadow] duration-ps-fast ease-ps-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ps-focus focus-visible:ring-offset-2 focus-visible:ring-offset-ps-bg";
+const pdpBtnPrimary =
+  "bg-ps-primary text-ps-on-action shadow-[0_10px_24px_-12px_color-mix(in_srgb,var(--ps-primary)_70%,transparent)] hover:bg-[color-mix(in_srgb,var(--ps-primary)_86%,black)]";
+const pdpBtnSecondary =
+  "border border-ps-border-strong bg-ps-surface text-ps-fg hover:border-ps-action-text hover:bg-ps-hover";
+const pdpBtnDone =
+  "cursor-default border border-[color-mix(in_srgb,var(--ps-green)_35%,transparent)] bg-[color-mix(in_srgb,var(--ps-green)_10%,transparent)] text-ps-success";
+const pdpBtnDisabled = "cursor-not-allowed bg-ink/5 text-ps-meta";
+const pdpGhostBtn =
+  "inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-ps-body-sm font-medium text-ps-fg2 transition-colors duration-ps-fast hover:bg-ps-hover hover:text-ps-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ps-focus";
+
 const ProductDetailPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -110,7 +124,6 @@ const ProductDetailPage = () => {
   const [variantAttributeMap, setVariantAttributeMap] = useState({});
   // spec attributes (is_variant: false) → read-only informational fields
   const [specAttributeMap, setSpecAttributeMap] = useState({});
-  const [viewMainImg, setViewMainImg] = useState(false);
   const [productQty, setProductQty] = useState(1);
   const [selectedAttributes, setSelectedAttributes] = useState({});
   const [loading, setLoading] = useState(false);
@@ -119,7 +132,6 @@ const ProductDetailPage = () => {
   const [activeTab, setActiveTab] = useState("story");
   const [isStoryExpanded, setIsStoryExpanded] = useState(false);
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
-  const [zoomCoordinates, setZoomCoordinates] = useState({ x: 0, y: 0 });
   const { slug: urlSlug } = useParams();
   const searchParams = new URLSearchParams(location.search);
   // ?productId= takes priority; fall back to the :slug URL param so NDA return links
@@ -192,6 +204,13 @@ const ProductDetailPage = () => {
   const isRealEstate = isResidential || isCommercial;
   const isBusiness = categorySlug === "business4sale" || categorySlug === "business-for-sale";
   const isSpecialized = isRealEstate || isBusiness;
+  // The regular product page (goods). Real estate keeps its own layout in this file; business
+  // listings render BusinessListingDetail.
+  const isStandardProduct = !isSpecialized && !!product?.id;
+  const galleryImages = useMemo(
+    () => [product?.image1, product?.image2, product?.image3, product?.image4].filter(Boolean),
+    [product?.image1, product?.image2, product?.image3, product?.image4]
+  );
 
   useEffect(() => {
     if (!isSpecialized || !product?.id || !accessToken) {
@@ -232,7 +251,7 @@ const ProductDetailPage = () => {
   // headline numbers.
   const parseMoney = (v) => {
     if (v == null || v === "") return null;
-    const n = parseFloat(String(v).replace(/[^0-9.\-]/g, ""));
+    const n = parseFloat(String(v).replace(/[^0-9.-]/g, ""));
     return Number.isFinite(n) ? n : null;
   };
   const isPositiveMoney = (v) => {
@@ -413,14 +432,6 @@ const ProductDetailPage = () => {
       navigate(newPath, { replace: true });
     }
   }, [location, navigate]);
-
-  const handleMouseMove = (e) => {
-    setViewMainImg(true);
-    const { left, top, width, height } = e.target.getBoundingClientRect();
-    const x = ((e.pageX - left) / width) * 100;
-    const y = ((e.pageY - top) / height) * 100;
-    setZoomCoordinates({ x, y });
-  };
 
   // fetch cart products --------------------------------------------------------
   const GetCartProducts = async () => {
@@ -756,6 +767,48 @@ const ProductDetailPage = () => {
 
   const discountPercentage = Math.round(((finalMrp - finalUnitPrice) / finalMrp) * 100);
 
+  const isWishlisted = !!wishlistProducts.find((i) => i.id === product.id);
+  const canBuyNow = !isDealClosed && (!usesInventoryStock(product) || product.quantity > 0);
+
+  const handleBuyNow = () => {
+    if (!accessToken) {
+      notify.error("Sign in to continue.");
+      sessionStorage.setItem("redirectAfterLogin", window.location.href);
+      setIsProfileOpen(true);
+      setTimeout(() => setIsProfileOpen(false), 10000);
+      return;
+    }
+    setSingleOrderProduct({
+      ...product,
+      unit_price: finalUnitPrice,
+      mrp: finalMrp,
+      original_unit_price: product.unit_price,
+      original_mrp: product.mrp,
+      additional_price: additionalPrice,
+      selected_variants: Object.entries(selectedAttributes).map(
+        ([name, attr]) => ({ name, value: attr.value })
+      ),
+      quantity: productQty,
+    });
+    setIsSingleOrderFormOpen(true);
+  };
+
+  // Mobile: show a slim buy bar once the main buttons have scrolled out of view.
+  const buyActionsRef = useRef(null);
+  const [buyActionsVisible, setBuyActionsVisible] = useState(true);
+  const [buyActionsPassed, setBuyActionsPassed] = useState(false);
+  useEffect(() => {
+    const node = buyActionsRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver(([entry]) => {
+      setBuyActionsVisible(entry.isIntersecting);
+      // Only once the buttons are above the viewport, not while they're still below the photo.
+      setBuyActionsPassed(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    io.observe(node);
+    return () => io.disconnect();
+  }, [product?.id, loading]);
+
   function htmlToText(html) {
     let doc = new DOMParser().parseFromString(html, "text/html");
     return doc.body.textContent || "";
@@ -952,23 +1005,24 @@ const ProductDetailPage = () => {
         </Helmet>
       )}
       
-      <section className="relative pb-8 bg-gradient-to-br from-white via-purple-50/30 to-white dark:from-[#0A0B0E] dark:via-[#1a1020] dark:to-[#0A0B0E] font-poppins min-h-screen overflow-hidden">
-        {/* Animated Background Elements */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-purple-500/10 dark:bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-blue-500/10 dark:bg-blue-500/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
-        </div>
-
-        {viewMainImg && (
-          <ImageZoom
-            imageUrl={
-              activeImage ||
-              product.image1 ||
-              "https://w7.pngwing.com/pngs/1008/139/png-transparent-cosmetics-advertising-cosmetics-advertising-beauty-others.png"
-            }
-            x={zoomCoordinates.x}
-            y={zoomCoordinates.y}
-          />
+      <section
+        className={
+          isStandardProduct
+            ? "relative pb-28 md:pb-12 bg-ps-bg font-sans min-h-screen overflow-hidden"
+            : "relative pb-8 bg-gradient-to-br from-white via-purple-50/30 to-white dark:from-[#0A0B0E] dark:via-[#1a1020] dark:to-[#0A0B0E] font-poppins min-h-screen overflow-hidden"
+        }
+      >
+        {isStandardProduct ? (
+          /* One still, low glow keeps the brand atmosphere without competing with the photo. */
+          <div className="absolute inset-x-0 top-0 h-[520px] overflow-hidden pointer-events-none" aria-hidden="true">
+            <div className="absolute -top-40 right-[-10%] h-[520px] w-[620px] rounded-full bg-[var(--ps-blur-orb)] opacity-[0.10] dark:opacity-[0.16] blur-[120px]" />
+          </div>
+        ) : (
+          /* Animated Background Elements */
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-purple-500/10 dark:bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
+            <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-blue-500/10 dark:bg-blue-500/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+          </div>
         )}
 
         {loading ? (
@@ -979,8 +1033,34 @@ const ProductDetailPage = () => {
             </div>
           </div>
         ) : (
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-            {/* Breadcrumb */}
+          <div className={`relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${isStandardProduct ? "pt-5 pb-8 sm:pt-8 sm:pb-12" : "py-8 sm:py-12"}`}>
+            {isStandardProduct ? (
+              <nav aria-label="Breadcrumb" className="mb-5 sm:mb-8">
+                <ol className="flex min-w-0 items-center gap-1 text-ps-body-sm text-ps-meta">
+                  <li className="shrink-0">
+                    <Link to="/" className="rounded-md py-1 transition-colors duration-ps-fast hover:text-ps-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ps-focus">
+                      Home
+                    </Link>
+                  </li>
+                  {product.category?.name && (
+                    <>
+                      <li aria-hidden="true" className="shrink-0"><IoChevronForward size={12} /></li>
+                      <li className="shrink-0">
+                        <Link
+                          to={`/category/${product.category?.slug}`}
+                          className="rounded-md py-1 transition-colors duration-ps-fast hover:text-ps-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ps-focus"
+                        >
+                          {product.category.name}
+                        </Link>
+                      </li>
+                    </>
+                  )}
+                  <li aria-hidden="true" className="shrink-0"><IoChevronForward size={12} /></li>
+                  <li className="min-w-0 truncate text-ps-fg2" aria-current="page">{product.name}</li>
+                </ol>
+              </nav>
+            ) : (
+            /* Breadcrumb */
             <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-6 animate-fadeIn">
               <Link to="/" className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors">Home</Link>
               <span>/</span>
@@ -990,6 +1070,7 @@ const ProductDetailPage = () => {
               <span>/</span>
               <span className="text-gray-900 dark:text-white font-medium">{product.name}</span>
             </div>
+            )}
 
             {/* Premium Listing Header (Real Estate/Business) */}
             {isSpecialized && (
@@ -1135,9 +1216,15 @@ const ProductDetailPage = () => {
               </div>
             )}
 
-            <div className={`grid grid-cols-1 ${isSpecialized ? "lg:grid-cols-3" : "lg:grid-cols-2"} gap-8 lg:gap-12`}>
+            <div
+              className={
+                isSpecialized
+                  ? "grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12"
+                  : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-7 md:gap-8 lg:gap-12 xl:gap-16 items-start"
+              }
+            >
               {/* Left Column - Image Gallery */}
-              <div className={`${isSpecialized ? "lg:col-span-2" : "lg:col-span-1"} space-y-4 animate-slideInLeft`}>
+              <div className={isSpecialized ? "lg:col-span-2 space-y-4 animate-slideInLeft" : "min-w-0"}>
                 {isSpecialized && (
                   /* Premium Grid Gallery — adapts to how many real photos the listing has */
                   (() => {
@@ -1444,66 +1531,12 @@ const ProductDetailPage = () => {
                 )}
 
                 {!isSpecialized && (
-                  /* Standard E-commerce Gallery */
-                  <>
-                    <div className="relative group bg-white dark:bg-gray-900/50 rounded-2xl overflow-hidden shadow-2xl border border-purple-100 dark:border-purple-900/30 backdrop-blur-sm">
-                      <div className="aspect-square flex items-center justify-center p-8 bg-gradient-to-br from-white to-purple-50/50 dark:from-gray-900/50 dark:to-purple-950/30">
-                        <img
-                          className="w-full h-full object-contain cursor-crosshair transition-transform duration-500 group-hover:scale-105"
-                          src={activeImage || product.image1}
-                          alt={product.name}
-                          onMouseOut={() => setViewMainImg(false)}
-                          onMouseMove={handleMouseMove}
-                        />
-                      </div>
-                      
-                      {/* Stock Badge — goods/products only */}
-                      {usesInventoryStock(product) && (
-                        product.quantity > 0 ? (
-                          <div className="absolute top-4 left-4 px-4 py-2 bg-green-500 text-white text-xs font-semibold rounded-full shadow-lg">
-                            In Stock
-                          </div>
-                        ) : (
-                          <div className="absolute top-4 left-4 px-4 py-2 bg-red-500 text-white text-xs font-semibold rounded-full shadow-lg">
-                            Out of Stock
-                          </div>
-                        )
-                      )}
-
-                      {/* Discount Badge */}
-                      {discountPercentage > 0 && (
-                        <div className="absolute bottom-4 left-4 px-4 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white text-sm font-bold rounded-full shadow-lg">
-                          {discountPercentage}% off
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Thumbnail Gallery */}
-                    <div className="grid grid-cols-4 gap-3">
-                      {[product.image1, product.image2, product.image3, product.image4].filter(Boolean).map((img, index) => (
-                        <button
-                          key={index}
-                          onClick={() => setActiveImage(img)}
-                          className={`relative aspect-square rounded-xl overflow-hidden transition-all duration-300 transform hover:scale-105 ${
-                            activeImage === img
-                              ? "ring-4 ring-purple-500 shadow-xl scale-105"
-                              : "ring-2 ring-gray-200 dark:ring-gray-700 hover:ring-purple-300 dark:hover:ring-purple-700"
-                          }`}
-                        >
-                          <img
-                            src={img}
-                            alt={`Product view ${index + 1}`}
-                            className="w-full h-full object-cover bg-white dark:bg-gray-900"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </>
+                  <ProductGallery images={galleryImages} product={product} />
                 )}
               </div>
 
               {/* Right Column - Product Info */}
-              <div className="space-y-6 animate-slideInRight">
+              <div className={isSpecialized ? "space-y-6 animate-slideInRight" : "min-w-0 md:sticky md:top-24"}>
                 {isSpecialized ? (
                   /* Specialized Action Panel */
                   <div className="space-y-6">
@@ -1671,160 +1704,183 @@ const ProductDetailPage = () => {
                     </div>
                   </div>
                 ) : (
-                  /* Standard E-commerce Info */
-                  <>
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1">
-                        <Stars stars={averageRating} />
-                      </div>
-                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                        {averageRating.toFixed(1)} ({reviews.length} reviews)
-                      </span>
-                    </div>
-
-                    <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 dark:text-white leading-tight">
+                  /* Standard product info: name → price → actions → details */
+                  <div className="flex flex-col">
+                    <h1 className="text-[1.75rem] leading-[1.15] sm:text-[2rem] lg:text-[2.375rem] lg:leading-[1.1] font-semibold tracking-[-0.022em] text-ps-fg [overflow-wrap:anywhere] [text-wrap:balance]">
                       {product.name}
                     </h1>
 
-                    <div className="flex flex-wrap gap-3 text-sm">
-                      {product.brand_name && (
-                        <div className="flex items-center gap-2 px-4 py-2 bg-purple-100 dark:bg-purple-900/30 rounded-full">
-                          <span className="text-gray-600 dark:text-gray-400">Brand:</span>
-                          <span className="font-semibold text-purple-700 dark:text-purple-300">{product.brand_name}</span>
-                        </div>
-                      )}
-                      {product.category?.name && (
-                        <div className="flex items-center gap-2 px-4 py-2 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-                          <span className="text-gray-600 dark:text-gray-400">Category:</span>
-                          <span className="font-semibold text-blue-700 dark:text-blue-300">{product.category.name}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Standard Price Section */}
-                    <div className="relative overflow-hidden p-8 bg-white dark:bg-gray-900/40 rounded-[2.5rem] border border-gray-100 dark:border-white/5 shadow-2xl group">
-                      <div className="absolute -top-24 -right-24 w-48 h-48 bg-purple-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-purple-500/20 transition-all duration-700"></div>
-                      <div className="relative z-10 flex items-center justify-between">
-                        <div className="flex items-baseline gap-4 flex-wrap">
-                          <span className="text-5xl sm:text-6xl font-semibold tracking-tight text-gray-900 dark:text-white">
-                            {currency}{formatMoney(finalUnitPrice)}
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-ps-body-sm text-ps-meta">
+                      {reviews.length > 0 ? (
+                        <a
+                          href="#reviews"
+                          className="inline-flex min-h-[32px] items-center gap-2 rounded-md transition-colors duration-ps-fast hover:text-ps-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ps-focus"
+                        >
+                          <Stars stars={averageRating} />
+                          <span className="font-semibold tabular-nums text-ps-fg2">{averageRating.toFixed(1)}</span>
+                          <span>
+                            · {reviews.length} {reviews.length === 1 ? "review" : "reviews"}
                           </span>
-                        </div>
-                        {isDealClosed && (
-                          <div className="px-6 py-2 bg-red-500/10 border border-red-500/20 text-red-500 font-semibold uppercase tracking-widest text-sm rounded-xl">
-                            Deal Closed
-                          </div>
-                        )}
-                      </div>
+                        </a>
+                      ) : (
+                        <span>No reviews yet</span>
+                      )}
                     </div>
 
-                    {/* Standard Action Zone */}
-                    <div className="flex flex-col gap-4 py-4">
-                      <div className="flex flex-col xl:flex-row gap-4">
-                        {!isOwner ? (
-                          <>
+                    {/* Price */}
+                    <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-2">
+                      <p className="text-[1.625rem] sm:text-[1.75rem] leading-none font-semibold tracking-[-0.015em] tabular-nums text-ps-fg">
+                        <span className="sr-only">Price: </span>
+                        {currency}{formatMoney(finalUnitPrice)}
+                      </p>
+                      {discountPercentage > 0 && (
+                        <>
+                          <p className="text-ps-title leading-none tabular-nums text-ps-meta line-through">
+                            <span className="sr-only">Was </span>
+                            {currency}{formatMoney(finalMrp)}
+                          </p>
+                          <span className="rounded-md bg-[color-mix(in_srgb,var(--ps-green)_14%,transparent)] px-2 py-1 text-ps-label font-semibold leading-none text-ps-success">
+                            Save {discountPercentage}%
+                          </span>
+                        </>
+                      )}
+                      {isDealClosed && (
+                        <span className="rounded-md bg-[color-mix(in_srgb,var(--ps-red)_12%,transparent)] px-2 py-1 text-ps-label font-semibold leading-none text-ps-danger">
+                          Deal closed
+                        </span>
+                      )}
+                    </div>
+
+                    {usesInventoryStock(product) && (
+                      <p
+                        className={`mt-3 inline-flex items-center gap-2 text-ps-body-sm font-medium ${
+                          product.quantity > 0 ? "text-ps-success" : "text-ps-danger"
+                        }`}
+                      >
+                        <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
+                        {product.quantity > 0 ? "In stock" : "Out of stock"}
+                      </p>
+                    )}
+
+                    {/* Actions */}
+                    <div ref={buyActionsRef} className="mt-7">
+                      {!isOwner ? (
+                        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+                          <button
+                            type="button"
+                            onClick={handleAddToBagClick}
+                            disabled={isOutOfStock(product) || isDealClosed}
+                            aria-describedby={isInCart ? "pdp-in-bag-note" : undefined}
+                            className={`${pdpBtn} ${
+                              isDealClosed || isOutOfStock(product)
+                                ? pdpBtnDisabled
+                                : isInCart
+                                  ? pdpBtnDone
+                                  : pdpBtnPrimary
+                            } ${isDealClosed || !canBuyNow ? "col-span-full" : ""}`}
+                          >
+                            {isDealClosed ? (
+                              "Deal closed"
+                            ) : isOutOfStock(product) ? (
+                              "Out of stock"
+                            ) : isInCart ? (
+                              <>
+                                <IoCheckmarkCircle size={19} aria-hidden="true" />
+                                Already in bag
+                              </>
+                            ) : (
+                              <>
+                                <IoCart size={18} aria-hidden="true" />
+                                Add to bag
+                              </>
+                            )}
+                          </button>
+
+                          {canBuyNow && (
                             <button
                               type="button"
-                              onClick={handleAddToBagClick}
-                              disabled={isOutOfStock(product) || isDealClosed}
-                              className={`flex-1 group relative px-8 py-4 ${isDealClosed ? 'bg-gray-300 text-gray-500 cursor-not-allowed dark:bg-gray-800 dark:text-gray-500' : isOutOfStock(product) ? 'bg-gray-400 text-white cursor-not-allowed' : isInCart ? 'bg-emerald-600 text-white cursor-default' : 'bg-black dark:bg-white text-white dark:text-black hover:scale-[1.02] active:scale-95 shadow-xl'} font-semibold uppercase tracking-widest text-[10px] rounded-xl overflow-hidden transition-all duration-500`}
+                              onClick={handleBuyNow}
+                              className={`${pdpBtn} ${isInCart ? pdpBtnPrimary : pdpBtnSecondary}`}
                             >
-                              <span className="relative z-10 flex items-center justify-center gap-3">
-                                {isDealClosed ? (
-                                  <>Deal Closed</>
-                                ) : isOutOfStock(product) ? (
-                                  <>Out of stock</>
-                                ) : isInCart ? (
-                                  <>Already in bag</>
-                                ) : (
-                                  <>
-                                    <IoCart size={16} />
-                                    Add to bag
-                                  </>
-                                )}
-                              </span>
-                              {!isDealClosed && !isInCart && (
-                                <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-blue-600 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-                              )}
+                              <IoFlash size={17} aria-hidden="true" />
+                              Buy now
                             </button>
-
-                            {!isDealClosed && (!usesInventoryStock(product) || product.quantity > 0) && (
-                              <button
-                                onClick={() => {
-                                  if (!accessToken) {
-                                    notify.error("Sign in to continue.");
-                                    sessionStorage.setItem("redirectAfterLogin", window.location.href);
-                                    setIsProfileOpen(true);
-                                    setTimeout(() => setIsProfileOpen(false), 10000);
-                                    return;
-                                  }
-                                  setSingleOrderProduct({
-                                    ...product,
-                                    unit_price: finalUnitPrice,
-                                    mrp: finalMrp,
-                                    original_unit_price: product.unit_price,
-                                    original_mrp: product.mrp,
-                                    additional_price: additionalPrice,
-                                    selected_variants: Object.entries(selectedAttributes).map(
-                                      ([name, attr]) => ({ name, value: attr.value })
-                                    ),
-                                    quantity: productQty,
-                                  });
-                                  setIsSingleOrderFormOpen(true);
-                                }}
-                                className="flex-1 px-8 py-4 bg-purple-600 text-white font-semibold uppercase tracking-widest text-[10px] rounded-xl transition-all duration-500 hover:bg-purple-700 hover:shadow-2xl hover:shadow-purple-500/20 active:scale-95 shadow-xl flex items-center justify-center gap-3"
-                              >
-                                <IoFlash size={16} />
-                                Buy now — {currency}{formatMoney(finalUnitPrice)}
-                              </button>
-                            )}
-                          </>
-                        ) : (
-                          <div className="flex-1 px-8 py-4 bg-ink/5 border border-ink/10 rounded-xl text-ink/30 text-[10px] font-semibold uppercase tracking-widest flex items-center justify-center">
-                            Your Product
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between p-5 bg-white dark:bg-gray-900/40 rounded-xl border border-gray-100 dark:border-white/5 shadow-md">
-                        <button
-                          onClick={handleWishlistClick}
-                          className="flex items-center gap-3 group"
-                        >
-                          <FaHeart
-                            id={`heart-${product.id}`}
-                            className={`transition-all duration-300 text-xl group-hover:scale-125 ${
-                              wishlistProducts.find((i) => i.id === product.id)
-                                ? "text-red-500 animate-pulse"
-                                : "text-ps-meta group-hover:text-red-400"
-                            }`}
-                          />
-                          <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400 group-hover:text-purple-600 transition-colors">
-                            {wishlistProducts.find((i) => i.id === product.id) ? "In Wishlist" : "Save for later"}
-                          </span>
-                        </button>
-
-                        <div className="flex items-center gap-2">
-                          <button onClick={handleShareClick} className="p-2.5 bg-gray-50 dark:bg-white/5 rounded-lg transition-all hover:scale-110 hover:bg-purple-50">
-                            <FaShare className="text-gray-500" size={12} />
-                          </button>
-                          <button onClick={handleCopy} className="p-2.5 bg-gray-50 dark:bg-white/5 rounded-lg transition-all hover:scale-110 hover:bg-purple-50">
-                            <FaCopy className="text-gray-600 dark:text-gray-400" size={12} />
-                          </button>
+                          )}
                         </div>
-                      </div>
+                      ) : (
+                        <p className="rounded-ps-btn border border-ps-border bg-ps-sunken px-4 py-3.5 text-ps-body-sm text-ps-fg2">
+                          This is your listing. Shoppers see the buy buttons here.
+                        </p>
+                      )}
+
+                      {isInCart && !isOwner && (
+                        <p id="pdp-in-bag-note" className="sr-only">
+                          This product is already in your bag.
+                        </p>
+                      )}
 
                       {/* Trust note. "7 Day" and "Authentic" badges were removed: no returns or
                           authenticity policy backs them. Re-add with a link once one exists. */}
-                      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-gray-50/50 dark:bg-white/[0.02] border border-gray-100 dark:border-white/5">
-                        <FaCheckCircle className="text-base text-[var(--ps-purple-light)] mt-0.5 flex-shrink-0" aria-hidden />
-                        <p className="text-[11px] leading-snug text-gray-500 dark:text-gray-400">
-                          <span className="font-semibold text-gray-700 dark:text-gray-200">Secure checkout by Square.</span>{" "}
+                      <p className="mt-4 flex items-start gap-2 text-ps-body-sm text-ps-meta">
+                        <IoLockClosedOutline className="mt-[2px] shrink-0 text-ps-action-text" size={15} aria-hidden="true" />
+                        <span>
+                          <span className="font-semibold text-ps-fg2">Secure checkout by Square.</span>{" "}
                           Your card details go to Square, never to PinkSurfing or the seller.
-                        </p>
-                      </div>
+                        </span>
+                      </p>
                     </div>
-                  </>
+
+                    {/* Save / share */}
+                    <div className="mt-5 -ml-3 flex flex-wrap items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={handleWishlistClick}
+                        aria-pressed={isWishlisted}
+                        className={pdpGhostBtn}
+                      >
+                        <FaHeart
+                          id={`heart-${product.id}`}
+                          size={15}
+                          aria-hidden="true"
+                          className={`transition-colors duration-ps-fast ${isWishlisted ? "text-red-500" : "text-ps-meta"}`}
+                        />
+                        {isWishlisted ? "Saved" : "Save for later"}
+                      </button>
+                      <button type="button" onClick={handleShareClick} className={pdpGhostBtn}>
+                        <IoShareSocialOutline size={17} aria-hidden="true" className="text-ps-meta" />
+                        Share
+                      </button>
+                      <button type="button" onClick={handleCopy} className={pdpGhostBtn}>
+                        <IoLinkOutline size={18} aria-hidden="true" className="text-ps-meta" />
+                        Copy link
+                      </button>
+                    </div>
+
+                    {/* Details */}
+                    {(product.brand_name || product.category?.name) && (
+                      <dl className="mt-6 grid grid-cols-[minmax(88px,auto)_1fr] gap-x-6 gap-y-3 border-t border-ps-border pt-6 text-ps-body-sm">
+                        {product.brand_name && (
+                          <>
+                            <dt className="text-ps-meta">Brand</dt>
+                            <dd className="min-w-0 font-medium text-ps-fg">{product.brand_name}</dd>
+                          </>
+                        )}
+                        {product.category?.name && (
+                          <>
+                            <dt className="text-ps-meta">Category</dt>
+                            <dd className="min-w-0">
+                              <Link
+                                to={`/category/${product.category?.slug}`}
+                                className="rounded-sm font-medium text-ps-action-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ps-focus"
+                              >
+                                {product.category.name}
+                              </Link>
+                            </dd>
+                          </>
+                        )}
+                      </dl>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -1925,7 +1981,7 @@ const ProductDetailPage = () => {
 
 
             {/* Reviews and Recommendations */}
-            <div className="mt-16 space-y-12">
+            <div id="reviews" className="mt-16 space-y-12 scroll-mt-24">
               <ProductDetailReviewSection reviews={reviews} product={product} />
               <YouMightAlsoLike
                 relatedProducts={relatedProducts}
@@ -1936,6 +1992,16 @@ const ProductDetailPage = () => {
           </div>
         )}
       </section>
+
+      {isStandardProduct && !loading && !isOwner && canBuyNow && (
+        <MobileBuyBar
+          visible={!buyActionsVisible && buyActionsPassed}
+          name={product.name}
+          price={`${currency}${formatMoney(finalUnitPrice)}`}
+          label={isInCart ? "Buy now" : "Add to bag"}
+          onAction={isInCart ? handleBuyNow : handleAddToBagClick}
+        />
+      )}
 
       <VisitScheduleModal
         open={visitModalOpen}
