@@ -16,7 +16,7 @@ import {
   IoLogOutOutline,
   IoPersonOutline,
   IoChevronDown,
-  IoBagHandleOutline,
+  IoStorefrontOutline,
   IoMegaphoneOutline,
   IoKeyOutline,
   IoBriefcaseOutline,
@@ -42,7 +42,7 @@ const BRAND_LOGO = "/brand/logo.jpeg?v=2";
 
 /** Main sections. Desktop shows icon + label; the mobile menu lists them in full. */
 const NAV_ITEMS = [
-  { to: "/shopByCategory", label: "Shop", Icon: IoBagHandleOutline },
+  { to: "/my-store", label: "My Store", Icon: IoStorefrontOutline },
   { to: "/request-product", label: "Request a product", Icon: IoMegaphoneOutline },
   { to: "/deals", label: "Deals", Icon: IoKeyOutline },
   { to: "/gigs/jobs", label: "Jobs", Icon: IoBriefcaseOutline },
