@@ -18,6 +18,8 @@ export const TOKEN_REFRESH_FALLBACK_MS = 5 * 60 * 1000;
 /** Never block app bootstrap on a stuck SSO refresh. */
 // The app waits on this at start-up when it has to refresh the session, so keep it short.
 export const AUTH_NETWORK_TIMEOUT_MS = 8_000;
+/** Upper bound on the start-up loader: cookie refresh + body refresh can each take up to 8s. */
+export const AUTH_BOOTSTRAP_TIMEOUT_MS = 2 * AUTH_NETWORK_TIMEOUT_MS + 2_000;
 
 let ensureSessionInflight = null;
 let refreshInflight = null;
@@ -363,13 +365,10 @@ export async function ensureSession() {
     }
 
     try {
-      const refreshed = await requestTokenRefresh();
-      if (!refreshed?.access) {
-        clearAuthStorage();
-        return null;
-      }
-      persistAuthSession(refreshed.access, refreshed.refresh);
-      return refreshed;
+      // Share the single in-flight refresh with the scheduler / 401 handler, so a rotated
+      // refresh token (ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION) is never sent twice.
+      const access = await refreshAccessToken();
+      return { access, refresh: getRefreshToken() || undefined };
     } catch (error) {
       console.error("SSO refresh failed:", error?.response?.status || error);
       clearAuthStorage();

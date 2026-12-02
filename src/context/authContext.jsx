@@ -18,6 +18,8 @@ import {
   getResolvedAccessToken,
   hasRefreshCapability,
   shouldRefreshAccessToken,
+  isSsoTokenMaintenanceUrl,
+  AUTH_BOOTSTRAP_TIMEOUT_MS,
 } from "../utils/authSession";
 
 import { notify } from "../lib/notify";
@@ -161,7 +163,15 @@ export const AuthProvider = ({ children }) => {
         const originalRequest = error.config;
         const status = error.response?.status;
 
-        if (status !== 401 || originalRequest._retry) {
+        // Never retry a failed refresh/logout through refresh: refreshAccessToken() would
+        // return the in-flight promise that is awaiting this very request and hang forever.
+        if (
+          status !== 401 ||
+          !originalRequest ||
+          originalRequest._retry ||
+          originalRequest.skipAuthRefresh ||
+          isSsoTokenMaintenanceUrl(originalRequest.url)
+        ) {
           return Promise.reject(error);
         }
         originalRequest._retry = true;
@@ -194,7 +204,17 @@ export const AuthProvider = ({ children }) => {
           if (!cancelled) clearSession();
           return;
         }
-        const session = await ensureSession();
+        // Safety net: never leave the app on the start-up loader, whatever the auth calls do.
+        let timeoutId;
+        const session = await Promise.race([
+          ensureSession(),
+          new Promise((resolve) => {
+            timeoutId = setTimeout(() => {
+              console.warn("Auth bootstrap timed out; continuing as guest.");
+              resolve(null);
+            }, AUTH_BOOTSTRAP_TIMEOUT_MS);
+          }),
+        ]).finally(() => clearTimeout(timeoutId));
         if (cancelled) return;
         if (session?.access) {
           await establishSession(session.access, session.refresh, { waitForProfile: false });
