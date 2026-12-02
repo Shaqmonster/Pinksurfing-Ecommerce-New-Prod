@@ -8,7 +8,6 @@ import ProductDetailPage from "./pages/ProductDetailPage";
 import "react-toastify/dist/ReactToastify.css";
 import Cart from "./components/Cart";
 import CartRoute from "./pages/CartRoute";
-import StoreRoute from "./pages/StoreRoute";
 import Wishlist from "./components/Wishlist";
 import { authContext } from "./context/authContext";
 import Checkout from "./pages/Checkout";
@@ -140,7 +139,6 @@ function App() {
         <Route path="/orders" element={<Orders />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/cart" element={<CartRoute />} />
-        <Route path="/my-store" element={<StoreRoute />} />
         <Route path="/summary/:orderId" element={<Summary />} />
         <Route
           path="/product/productDetail/:slug"

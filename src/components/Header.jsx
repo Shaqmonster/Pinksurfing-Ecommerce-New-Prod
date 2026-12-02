@@ -39,10 +39,24 @@ import { useAccessToken } from "../hooks/useAccessToken";
 
 const enableAuthWallet = import.meta.env.VITE_ENABLE_AUTH_WALLET === "true";
 const BRAND_LOGO = "/brand/logo.jpeg?v=2";
+const VENDOR_PORTAL_URL = "https://vendors.pinksurfing.com";
+
+/** Router link for in-app sections; a plain new-tab anchor for external ones (the vendor portal). */
+const NavLinkItem = ({ to, external, children, ...props }) =>
+  external ? (
+    <a href={to} target="_blank" rel="noopener noreferrer" {...props}>
+      {children}
+    </a>
+  ) : (
+    <Link to={to} {...props}>
+      {children}
+    </Link>
+  );
 
 /** Main sections. Desktop shows icon + label; the mobile menu lists them in full. */
 const NAV_ITEMS = [
-  { to: "/my-store", label: "My Store", Icon: IoStorefrontOutline },
+  // Sellers manage their store on the vendor portal (shared SSO session), so open it directly.
+  { to: VENDOR_PORTAL_URL, label: "My Store", Icon: IoStorefrontOutline, external: true },
   { to: "/request-product", label: "Request a product", Icon: IoMegaphoneOutline },
   { to: "/deals", label: "Deals", Icon: IoKeyOutline },
   { to: "/gigs/jobs", label: "Jobs", Icon: IoBriefcaseOutline },
@@ -266,20 +280,21 @@ const Header = () => {
           </form>
 
           <nav className="hidden lg:flex items-center gap-1 ml-auto" aria-label="Primary">
-            {NAV_ITEMS.map(({ to, label, Icon }) => (
-              <Link
+            {NAV_ITEMS.map(({ to, label, Icon, external }) => (
+              <NavLinkItem
                 key={to}
                 to={to}
-                aria-current={isActive(to) ? "page" : undefined}
+                external={external}
+                aria-current={!external && isActive(to) ? "page" : undefined}
                 className={`inline-flex items-center gap-1.5 min-h-[40px] px-2.5 rounded-xl text-sm font-medium whitespace-nowrap border border-transparent transition-colors ${
-                  isActive(to)
+                  !external && isActive(to)
                     ? "text-[var(--ps-purple-light)] bg-[var(--ps-surf)] border-[var(--ps-brd)]"
                     : "text-[var(--ps-muted)] hover:text-ink hover:bg-[var(--ps-surf)]"
                 }`}
               >
                 <Icon className="text-base" aria-hidden="true" />
                 {label}
-              </Link>
+              </NavLinkItem>
             ))}
           </nav>
 
@@ -505,16 +520,17 @@ const Header = () => {
               </IconTip>
             </div>
             <nav className="flex-1 overflow-y-auto p-4 flex flex-col gap-1" aria-label="Mobile">
-              {NAV_ITEMS.map(({ to, label, Icon }) => (
-                <Link
+              {NAV_ITEMS.map(({ to, label, Icon, external }) => (
+                <NavLinkItem
                   key={to}
                   to={to}
+                  external={external}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="flex items-center gap-3 min-h-[48px] px-3 rounded-xl text-ink hover:bg-[var(--ps-surf)]"
                 >
                   <Icon className="text-lg text-[var(--ps-purple-light)]" aria-hidden="true" />
                   <span className="text-base font-medium">{label}</span>
-                </Link>
+                </NavLinkItem>
               ))}
               {authToken && (
                 <button
