@@ -26,9 +26,9 @@ export function NavigationItem({ icon, label, isActive, altText, tabIndex = 0 })
                 <img
                     src={icon}
                     alt={altText}
-                    className={`object-contain w-5 h-5 transition-all duration-500 ${isActive ? 'brightness-200 scale-110 drop-shadow-[0_0_8px_rgba(168,85,247,0.5)]' : 'opacity-40 group-hover:opacity-100'}`}
+                    className={`object-contain w-5 h-5 transition-all duration-500 ${isActive ? 'brightness-0 invert scale-110' : 'opacity-80 group-hover:opacity-100'}`}
                 />
-                <div className={`text-[13px] font-bold tracking-tight transition-all duration-500 ${isActive ? 'text-ink translate-x-1' : 'text-ink/40 group-hover:text-ink/80'}`}>
+                <div className={`text-[13px] font-bold tracking-tight transition-all duration-500 ${isActive ? 'text-white translate-x-1' /* theme-ok: white on the purple active pill */ : 'text-ink/70 group-hover:text-ink'}`}>
                     {label}
                 </div>
             </div>

@@ -89,10 +89,10 @@ export function Sidebar() {
                             <img
                                 src={item.icon}
                                 alt={item.altText}
-                                className="object-contain w-5 h-5"
+                                className={`object-contain w-5 h-5 ${activeIndex === index ? 'brightness-0 invert' : ''}`}
                             />
                             <span className={`text-[10px] mt-1 truncate max-w-[50px] ${
-                                activeIndex === index ? 'text-ink font-semibold' : 'text-ps-meta'
+                                activeIndex === index ? 'text-white font-semibold' /* theme-ok: white on the active gradient */ : 'text-ps-meta'
                             }`}>
                                 {item.label.split(' ')[0]}
                             </span>
