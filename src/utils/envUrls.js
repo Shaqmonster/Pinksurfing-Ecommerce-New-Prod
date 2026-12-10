@@ -16,3 +16,12 @@ export const VENDOR_PORTAL_BASE = isProd
 
 /** Build a store link for a given slug */
 export const storeUrl = (slug) => `${STOREFRONT_BASE}/store/${slug}`;
+
+/**
+ * The PinkSurfing chat app on the web. The Android and iPhone apps load this same address, so one link
+ * reaches everyone until the native store listings ship.
+ */
+export const WEB_APP_URL = "https://app.pinksurfing.com";
+
+/** Store listings for the native apps. Empty until they ship; fill in { label, href } entries then. */
+export const APP_STORE_LINKS = [];

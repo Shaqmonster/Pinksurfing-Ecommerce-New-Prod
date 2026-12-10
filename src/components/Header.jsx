@@ -1,4 +1,5 @@
 import React, { useContext, useCallback, useState, useEffect, useRef } from "react";
+import LogoWithAppPromo from "./AppPromoBubble";
 import axios from "axios";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { PS_MOTION, sheetTransition } from "../lib/motion-tokens";
@@ -249,13 +250,10 @@ const Header = () => {
 
       <header className="sticky top-0 z-40 bg-[color-mix(in_srgb,var(--ps-bg)_95%,transparent)] backdrop-blur-xl border-b border-[var(--ps-brd)]">
         <div className="max-w-[1400px] mx-auto flex items-center gap-3 px-4 sm:px-6 py-2.5 text-ink">
-          <Link to="/" className="flex-shrink-0" aria-label="PinkSurfing home">
-            <img
-              src={BRAND_LOGO}
-              className="w-10 h-10 rounded-xl object-cover ring-1 ring-[var(--ps-brd)]"
-              alt="PinkSurfing"
-            />
-          </Link>
+          <LogoWithAppPromo
+            logoSrc={BRAND_LOGO}
+            suppressed={showMobileSearch || isMobileMenuOpen}
+          />
 
           <form
             onSubmit={handleSearch}

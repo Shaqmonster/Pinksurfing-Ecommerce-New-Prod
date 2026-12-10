@@ -1,7 +1,8 @@
 import React, { useContext } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { authContext } from "../context/authContext";
-import { FaAppStore, FaGooglePlay } from "react-icons/fa";
+import { FiExternalLink } from "react-icons/fi";
+import { WEB_APP_URL } from "../utils/envUrls";
 import { useAccessToken } from "../hooks/useAccessToken";
 
 const BRAND_LOGO = "/brand/logo.jpeg?v=2";
@@ -116,19 +117,18 @@ const Footer = () => {
           <div className="lg:col-span-3">
             <h2 className="text-sm font-semibold text-ink mb-4">Get the app</h2>
             <div className="flex flex-col gap-2.5 max-w-xs">
+              <p className="text-sm">
+                Chat, meet and get paid on PinkSurfing. The web app works on any phone or computer.
+              </p>
               <a
-                href="/"
-                className="inline-flex items-center gap-3 min-h-[48px] px-4 rounded-xl bg-gradient-to-r from-[var(--ps-primary)] to-[var(--ps-purple-dark)] text-white text-sm font-medium"
+                href={WEB_APP_URL}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex items-center gap-2 min-h-[48px] px-4 rounded-xl bg-gradient-to-r from-[var(--ps-primary)] to-[var(--ps-purple-dark)] text-white text-sm font-medium"
               >
-                <FaGooglePlay aria-hidden="true" />
-                Google Play
-              </a>
-              <a
-                href="/"
-                className="inline-flex items-center gap-3 min-h-[48px] px-4 rounded-xl border border-[var(--ps-brd)] bg-[var(--ps-surf)] text-ink text-sm font-medium"
-              >
-                <FaAppStore aria-hidden="true" />
-                App Store
+                Open the web app
+                <FiExternalLink aria-hidden="true" />
+                <span className="sr-only"> (opens a new tab)</span>
               </a>
             </div>
           </div>
