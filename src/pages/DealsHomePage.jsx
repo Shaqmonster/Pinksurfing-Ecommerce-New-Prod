@@ -93,8 +93,8 @@ export default function DealsHomePage() {
   return (
     <>
       <PageSEO
-        title="Off-market deals"
-        description="Browse exclusive off-market investment deals on PinkSurfing — unlock listings and enter the deal room."
+        title="Off-market real estate deals"
+        description="Browse exclusive off-market real estate deals on PinkSurfing — unlock listings and enter the deal room."
         path="/deals"
       />
       <style>{PAGE_CSS}</style>
@@ -102,7 +102,7 @@ export default function DealsHomePage() {
         <div className="deals-inner">
           <nav className="deals-nav">
             <Link to="/deals" className="active">
-              Deals Home
+              RE Deals Home
             </Link>
             <Link to="/category/residential-realestate">Residential RE</Link>
             <Link to="/my-unlocks">My Unlocks</Link>
@@ -110,7 +110,7 @@ export default function DealsHomePage() {
 
           <header className="deals-hero">
             <h1>
-              Off-Market <span>Deals</span>
+              Off-Market <span>RE Deals</span>
             </h1>
             <p>
               Exclusive investor deals — not on Zillow or Redfin. See ARV and spread before you

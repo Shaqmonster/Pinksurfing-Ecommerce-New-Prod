@@ -155,7 +155,7 @@ export default function OffMarketDealDetail() {
       <div className="deal-detail-page">
         <div className="deal-detail-inner">
           <Link to="/deals" className="deal-back">
-            ← Back to Deals Home
+            ← Back to RE Deals
           </Link>
 
           <div className="deal-detail-grid">
