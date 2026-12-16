@@ -18,7 +18,7 @@ export const categories = [
   },
   {
     id: 3,
-    name: "Deals",
+    name: "RE Deals",
     image: `/brand/hero-deals.jpg?v=${BRAND_IMG_V}`,
     link: "/deals",
     coming_soon: false,

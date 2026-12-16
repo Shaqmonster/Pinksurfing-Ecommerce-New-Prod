@@ -170,7 +170,7 @@ export default function MyUnlocks() {
       <div className="mu-page">
         <div className="mu-inner">
           <nav className="mu-nav">
-            <Link to="/deals">Deals Home</Link>
+            <Link to="/deals">RE Deals Home</Link>
             <Link to="/my-unlocks" className="active">
               My Unlocks
             </Link>

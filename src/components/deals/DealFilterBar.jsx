@@ -14,7 +14,7 @@ const CSS = `
 `;
 
 const CATEGORIES = [
-  { id: "", label: "All Deals" },
+  { id: "", label: "All RE Deals" },
   { id: "residential", label: "Residential" },
   { id: "commercial", label: "Commercial" },
   { id: "multi_family", label: "Multi-Family" },

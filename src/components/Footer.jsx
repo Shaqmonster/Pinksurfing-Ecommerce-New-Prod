@@ -33,7 +33,7 @@ const Footer = () => {
     { name: "Shopping mall", link: "/shoppingMall" },
     { name: "Request a product", link: "/request-product" },
     { name: "GigHub", link: "/gighub" },
-    { name: "Deals", link: "/deals" },
+    { name: "RE Deals", link: "/deals" },
     { name: "Jobs", link: "/gigs/jobs" },
     { name: "Shop by category", link: "/shopByCategory" },
     ...(!accessToken ? [{ name: "Register", link: "/signup" }] : []),

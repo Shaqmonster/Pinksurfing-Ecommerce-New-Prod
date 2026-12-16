@@ -59,7 +59,7 @@ const NAV_ITEMS = [
   // Sellers manage their store on the vendor portal (shared SSO session), so open it directly.
   { to: VENDOR_PORTAL_URL, label: "My Store", Icon: IoStorefrontOutline, external: true },
   { to: "/request-product", label: "Request a product", Icon: IoMegaphoneOutline },
-  { to: "/deals", label: "Deals", Icon: IoKeyOutline },
+  { to: "/deals", label: "RE Deals", Icon: IoKeyOutline },
   { to: "/gigs/jobs", label: "Jobs", Icon: IoBriefcaseOutline },
   { to: "/gighub", label: "GigHub", Icon: IoSparklesOutline },
 ];
